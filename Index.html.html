@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueueFlow - Smart Waiting Line Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --primary-light: #4895ef;
+            --secondary: #3a0ca3;
+            --accent: #7209b7;
+            --success: #4cc9f0;
+            --warning: #f72585;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --glass-bg: rgba(255, 255, 255, 0.25);
+            --glass-border: rgba(255, 255, 255, 0.18);
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+            color: var(--dark);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .screen {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--shadow);
+            padding: 30px;
+            margin-bottom: 20px;
+            transition: var(--transition);
+            display: none;
+        }
+
+        .active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+
+        .logo p {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title i {
+            font-size: 1.4rem;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(67, 97, 238, 0.05);
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e01a6f;
+        }
+
+        .token-display {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .token-number {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+
+        .current-token {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--secondary);
+            margin: 10px 0;
+        }
+
+        .progress-container {
+            margin: 25px 0;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--primary-light));
+            border-radius: 10px;
+            width: 25%;
+            transition: width 0.5s ease;
+        }
+
+        .waiting-info {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .info-item {
+            flex: 1;
+        }
+
+        .info-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .info-label {
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin-top: 5px;
+        }
+
+        .notification {
+            background: linear-gradient(135deg, var(--success), #3a86ff);
+            color: white;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            margin: 20px 0;
+            box-shadow: 0 4px 20px rgba(76, 201, 240, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .notification h3 {
+            font-size: 1.3rem;
+            margin-bottom: 10px;
+        }
+
+        .queue-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .queue-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 15px;
+            border-bottom: 1px solid #f1f3f4;
+            transition: var(--transition);
+        }
+
+        .queue-item:last-child {
+            border-bottom: none;
+        }
+
+        .queue-item.active {
+            background: rgba(67, 97, 238, 0.05);
+            border-radius: 8px;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .action-buttons .btn {
+            flex: 1;
+        }
+
+        .icon {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--gray);
+            font-size: 0.8rem;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 480px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .screen {
+                padding: 20px;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Home Screen -->
+        <div class="screen active" id="home-screen">
+            <div class="logo">
+                <h1>QueueFlow</h1>
+                <p>Smart Waiting Line Management</p>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="icon">⏱️</span>
+                    Welcome to QueueFlow
+                </h2>
+                <p style="margin-bottom: 20px; color: var(--gray);">
+                    Skip the long lines and wait comfortably. Join our virtual queue and get real-time updates on your waiting status.
+                </p>
+                
+                <button class="btn btn-primary" onclick="showScreen('service-screen')">
+                    Join Queue
+                </button>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="icon">📊</span>
+                    How It Works
+                </h2>
+                <div style="display: flex; flex-direction: column; gap: 15px;">
+                    <div style="display: flex; gap: 15px;">
+                        <div style="background: var(--primary); color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">1</div>
+                        <div>
+                            <div style="font-weight: 500;">Select Service</div>
+                            <div style="font-size: 0.8rem; color: var(--gray);">Choose the service you need</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 15px;">
+                        <div style="background: var(--primary); color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">2</div>
+                        <div>
+                            <div style="font-weight: 500;">Get Token</div>
+                            <div style="font-size: 0.8rem; color: var(--gray);">Receive your queue token</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 15px;">
+                        <div style="background: var(--primary); color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">3</div>
+                        <div>
+                            <div style="font-weight: 500;">Track Progress</div>
+                            <div style="font-size: 0.8rem; color: var(--gray);">Monitor your position in real-time</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Service Selection Screen -->
+        <div class="screen" id="service-screen">
+            <div class="logo">
+                <h1>Select Service</h1>
+                <p>Choose the service you need</p>
+            </div>
+            
+            <div class="card" onclick="selectService('Admissions')" style="cursor: pointer;">
+                <h2 class="card-title">
+                    <span class="icon">🎓</span>
+                    Admissions
+                </h2>
+                <p style="color: var(--gray);">Student admissions and enrollment services</p>
+                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--primary);">
+                    Estimated wait: 15-20 min
+                </div>
+            </div>
+            
+            <div class="card" onclick="selectService('Academic Advising')" style="cursor: pointer;">
+                <h2 class="card-title">
+                    <span class="icon">📚</span>
+                    Academic Advising
+                </h2>
+                <p style="color: var(--gray);">Course selection and academic guidance</p>
+                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--primary);">
+                    Estimated wait: 10-15 min
+                </div>
+            </div>
+            
+            <div class="card" onclick="selectService('Financial Aid')" style="cursor: pointer;">
+                <h2 class="card-title">
+                    <span class="icon">💰</span>
+                    Financial Aid
+                </h2>
+                <p style="color: var(--gray);">Scholarships, loans, and financial assistance</p>
+                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--primary);">
+                    Estimated wait: 20-25 min
+                </div>
+            </div>
+            
+            <button class="btn btn-secondary" onclick="showScreen('home-screen')">
+                Back
+            </button>
+        </div>
+
+        <!-- Queue Status Screen -->
+        <div class="screen" id="queue-screen">
+            <div class="logo">
+                <h1>Your Queue Status</h1>
+                <p>Track your position in real-time</p>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="icon">🎓</span>
+                    <span id="service-name">Admissions</span>
+                </h2>
+                
+                <div class="token-display">
+                    <div>Your Token</div>
+                    <div class="token-number" id="user-token">A-25</div>
+                    <div style="color: var(--gray); font-size: 0.9rem;">Please keep this token number</div>
+                </div>
+                
+                <div class="progress-container">
+                    <div class="progress-label">
+                        <span>Your Position</span>
+                        <span id="queue-position">4/16</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                </div>
+                
+                <div class="waiting-info">
+                    <div class="info-item">
+                        <div class="info-value" id="wait-time">12</div>
+                        <div class="info-label">Minutes</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value" id="people-ahead">4</div>
+                        <div class="info-label">Ahead of You</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value">A-21</div>
+                        <div class="info-label">Now Serving</div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" onclick="pauseQueue()">
+                        Pause Queue
+                    </button>
+                    <button class="btn btn-warning" onclick="leaveQueue()">
+                        Leave Queue
+                    </button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="icon">👥</span>
+                    Queue Ahead of You
+                </h2>
+                <div class="queue-list">
+                    <div class="queue-item">A-22</div>
+                    <div class="queue-item">A-23</div>
+                    <div class="queue-item">A-24</div>
+                    <div class="queue-item active">A-25 (You)</div>
+                    <div class="queue-item">A-26</div>
+                    <div class="queue-item">A-27</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Screen -->
+        <div class="screen" id="notification-screen">
+            <div class="logo">
+                <h1>You're Next!</h1>
+                <p>Get ready for your service</p>
+            </div>
+            
+            <div class="notification">
+                <h3>Your turn is coming up!</h3>
+                <p>Please proceed to the service counter.</p>
+                <div style="font-size: 3rem; margin: 20px 0;">🎓</div>
+                <div style="font-size: 1.5rem; font-weight: bold; margin: 10px 0;" id="notification-token">A-25</div>
+                <p>Service: <span id="notification-service">Admissions</span></p>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="icon">📍</span>
+                    Service Location
+                </h2>
+                <p style="margin-bottom: 15px; color: var(--gray);">
+                    Admissions Office, Main Building, Ground Floor
+                </p>
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; font-size: 0.9rem;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span>Current Token:</span>
+                        <span style="font-weight: bold;">A-24</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Next Token:</span>
+                        <span style="font-weight: bold; color: var(--primary);">A-25 (You)</span>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" onclick="completeService()">
+                Service Completed
+            </button>
+        </div>
+
+        <!-- Completion Screen -->
+        <div class="screen" id="completion-screen">
+            <div class="logo">
+                <h1>Service Complete</h1>
+                <p>Thank you for using QueueFlow</p>
+            </div>
+            
+            <div class="card">
+                <div style="text-align: center; padding: 20px 0;">
+                    <div style="font-size: 4rem; margin-bottom: 20px;">✅</div>
+                    <h2 style="margin-bottom: 10px; color: var(--secondary);">Service Completed</h2>
+                    <p style="color: var(--gray); margin-bottom: 20px;">
+                        Your service has been successfully completed. We hope you had a great experience.
+                    </p>
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; margin: 20px 0;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span>Service:</span>
+                            <span style="font-weight: bold;" id="completed-service">Admissions</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span>Token:</span>
+                            <span style="font-weight: bold;" id="completed-token">A-25</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Wait Time:</span>
+                            <span style="font-weight: bold;" id="completed-wait">12 minutes</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" onclick="showScreen('home-screen')">
+                Back to Home
+            </button>
+            
+            <div class="footer">
+                <p>How was your experience? <a href="#" style="color: var(--primary);">Give feedback</a></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Screen navigation
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // Service selection
+        function selectService(serviceName) {
+            document.getElementById('service-name').textContent = serviceName;
+            document.getElementById('notification-service').textContent = serviceName;
+            document.getElementById('completed-service').textContent = serviceName;
+            
+            // Generate random token based on service
+            const tokens = {
+                'Admissions': 'A',
+                'Academic Advising': 'AA',
+                'Financial Aid': 'F'
+            };
+            const prefix = tokens[serviceName];
+            const tokenNum = Math.floor(Math.random() * 20) + 15;
+            const token = `${prefix}-${tokenNum}`;
+            
+            document.getElementById('user-token').textContent = token;
+            document.getElementById('notification-token').textContent = token;
+            document.getElementById('completed-token').textContent = token;
+            
+            // Set random queue position
+            const position = Math.floor(Math.random() * 5) + 1;
+            const total = position + Math.floor(Math.random() * 10) + 5;
+            document.getElementById('queue-position').textContent = `${position}/${total}`;
+            
+            // Calculate progress
+            const progress = ((total - position) / total) * 100;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+            
+            // Set wait time
+            const waitTime = position * 3 + Math.floor(Math.random() * 5);
+            document.getElementById('wait-time').textContent = waitTime;
+            document.getElementById('completed-wait').textContent = `${waitTime} minutes`;
+            
+            // Set people ahead
+            document.getElementById('people-ahead').textContent = position - 1;
+            
+            showScreen('queue-screen');
+            
+            // Simulate queue progression
+            simulateQueueProgress(token, position, total);
+        }
+
+        // Simulate queue moving forward
+        function simulateQueueProgress(token, position, total) {
+            let currentPosition = position;
+            let currentTotal = total;
+            
+            const interval = setInterval(() => {
+                if (currentPosition > 1) {
+                    currentPosition--;
+                    document.getElementById('queue-position').textContent = `${currentPosition}/${currentTotal}`;
+                    
+                    const progress = ((currentTotal - currentPosition) / currentTotal) * 100;
+                    document.getElementById('progress-fill').style.width = `${progress}%`;
+                    
+                    const waitTime = currentPosition * 3 + Math.floor(Math.random() * 5);
+                    document.getElementById('wait-time').textContent = waitTime;
+                    document.getElementById('people-ahead').textContent = currentPosition - 1;
+                    
+                    // If user is next in line, show notification
+                    if (currentPosition === 1) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            showScreen('notification-screen');
+                        }, 2000);
+                    }
+                }
+            }, 5000); // Update every 5 seconds
+        }
+
+        // Queue actions
+        function pauseQueue() {
+            alert('Your position in the queue has been paused. You will not lose your spot.');
+        }
+
+        function leaveQueue() {
+            if (confirm('Are you sure you want to leave the queue? You will lose your current position.')) {
+                showScreen('home-screen');
+            }
+        }
+
+        function completeService() {
+            showScreen('completion-screen');
+        }
+
+        // Initialize with home screen
+        document.addEventListener('DOMContentLoaded', () => {
+            showScreen('home-screen');
+        });
+    </script>
+</body>
+</html>
